@@ -158,9 +158,13 @@ class BoxSpriteSentinel:
                     file_id=file_id,
                 )
 
-            # Write triage summary back to Box via connector (comment + task for medium/high/critical)
-            comment_resp = self.box_client.create_comment(file_id, render_box_comment(triage))
-            comment_id = str(comment_resp.get("id", ""))
+            # Write triage summary back to Box via connector (best-effort if connector restricts comment/task endpoints)
+            comment_id: Optional[str] = None
+            try:
+                comment_resp = self.box_client.create_comment(file_id, render_box_comment(triage))
+                comment_id = str(comment_resp.get("id", ""))
+            except BoxConnectorPolicyDenied:
+                comment_id = "digest-only (connector file-scope)"
 
             task_id: Optional[str] = None
             if triage.severity in ("medium", "high", "critical"):
@@ -168,8 +172,11 @@ class BoxSpriteSentinel:
                     f"[BoxSprite Sentinel] {triage.severity.upper()} review required for {name}: "
                     f"{triage.recommended_actions[0] if triage.recommended_actions else triage.summary}"
                 )
-                task_resp = self.box_client.create_task(file_id, task_msg)
-                task_id = str(task_resp.get("id", ""))
+                try:
+                    task_resp = self.box_client.create_task(file_id, task_msg)
+                    task_id = str(task_resp.get("id", ""))
+                except BoxConnectorPolicyDenied:
+                    task_id = "digest-only (connector file-scope)"
 
             self.store.upsert_document(
                 file_id=file_id,

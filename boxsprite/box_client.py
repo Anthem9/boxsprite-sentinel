@@ -288,12 +288,36 @@ class BoxConnectorClient:
                 f"Upload exceeded Box Connector 50 MiB limit ({len(content)} bytes)"
             )
         attributes = json.dumps({"name": filename, "parent": {"id": str(folder_id)}})
-        files = {
-            "attributes": (None, attributes, "application/json"),
-            "file": (filename, content, content_type),
-        }
-        resp = self._request("POST", "/2.0/files/content", files=files)
-        return resp.json()
+        # Box & Fly Sprites Box Connector require `attributes` strictly before `file`.
+        files = [
+            ("attributes", (None, attributes, "application/json")),
+            ("file", (filename, content, content_type)),
+        ]
+        try:
+            resp = self._request("POST", "/upload/files/content", files=files)
+            return resp.json()
+        except BoxConnectorError as exc:
+            if exc.status_code == 409 and exc.response_body:
+                try:
+                    err_data = json.loads(exc.response_body)
+                    conflicts = err_data.get("context_info", {}).get("conflicts")
+                    conflict_obj = (
+                        conflicts[0] if isinstance(conflicts, list) and conflicts else conflicts
+                    )
+                    conflict_id = (
+                        str(conflict_obj.get("id", "")) if isinstance(conflict_obj, dict) else ""
+                    )
+                except Exception:
+                    conflict_id = ""
+                if conflict_id:
+                    replace_files = [("file", (filename, content, content_type))]
+                    replace_resp = self._request(
+                        "POST",
+                        f"/upload/files/{quote(conflict_id, safe='')}/content",
+                        files=replace_files,
+                    )
+                    return replace_resp.json()
+            raise
 
     def create_comment(self, file_id: str, message: str) -> Dict[str, Any]:
         body = {

@@ -442,6 +442,14 @@ def create_mock_box_gateway_app(state: Optional[MockBoxGatewayState] = None) -> 
     def gw_get_file_metadata(request: Request, conn_id: str, file_id: str) -> Response:
         return _handle_get_file_metadata(request, file_id)
 
+    @app.post("/v1/gateway/box/{conn_id}/upload/files/content")
+    async def gw_upload_file_official(request: Request, conn_id: str) -> Response:
+        return await _handle_upload_file(request)
+
+    @app.post("/v1/gateway/box/{conn_id}/upload/files/{file_id}/content")
+    async def gw_replace_file_official(request: Request, conn_id: str, file_id: str) -> Response:
+        return await _handle_upload_file(request)
+
     @app.post("/v1/gateway/box/{conn_id}/2.0/files/content")
     async def gw_upload_file(request: Request, conn_id: str) -> Response:
         return await _handle_upload_file(request)
