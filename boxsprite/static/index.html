@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>BoxSprite Sentinel — Zero-Key-Leak Personal Ops Agent (Fly.io Hack-mas 2026)</title>
+  <style>
+    :root {
+      /* Brand & surface tokens with light-dark() + prefers-color-scheme fallback */
+      --bg-light: #f6f8fb;
+      --bg-dark: #0b1020;
+      --surface-light: #ffffff;
+      --surface-dark: #131a2e;
+      --surface-alt-light: #eef2f9;
+      --surface-alt-dark: #1a2440;
+      --border-light: #d7dfec;
+      --border-dark: #283559;
+      --text-light: #101828;
+      --text-dark: #edf2ff;
+      --muted-light: #475467;
+      --muted-dark: #98a8cc;
+
+      --accent-fly-light: #6d28d9;
+      --accent-fly-dark: #a78bfa;
+      --accent-box-light: #0061d5;
+      --accent-box-dark: #60a5fa;
+      --ok-light: #047857;
+      --ok-dark: #34d399;
+      --ok-bg-light: #ecfdf5;
+      --ok-bg-dark: #064e3b;
+      --warn-light: #b45309;
+      --warn-dark: #fbbf24;
+      --warn-bg-light: #fffbeb;
+      --warn-bg-dark: #451a03;
+      --danger-light: #be123c;
+      --danger-dark: #fb7185;
+      --danger-bg-light: #fff1f2;
+      --danger-bg-dark: #4c0519;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent-fly: var(--accent-fly-light);
+      --accent-box: var(--accent-box-light);
+      --ok: var(--ok-light);
+      --ok-bg: var(--ok-bg-light);
+      --warn: var(--warn-light);
+      --warn-bg: var(--warn-bg-light);
+      --danger: var(--danger-light);
+      --danger-bg: var(--danger-bg-light);
+
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent-fly: var(--accent-fly-dark);
+        --accent-box: var(--accent-box-dark);
+        --ok: var(--ok-dark);
+        --ok-bg: var(--ok-bg-dark);
+        --warn: var(--warn-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --danger: var(--danger-dark);
+        --danger-bg: var(--danger-bg-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent-fly: light-dark(var(--accent-fly-light), var(--accent-fly-dark));
+        --accent-box: light-dark(var(--accent-box-light), var(--accent-box-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
+        --warn: light-dark(var(--warn-light), var(--warn-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --danger: light-dark(var(--danger-light), var(--danger-dark));
+        --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875em;
+    }
+
+    .shell {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+
+    header.hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1.4rem 1.5rem;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .logo-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-fly), var(--accent-box));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0.25rem 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 68ch;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .pill.ok { background: var(--ok-bg); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+    .pill.danger { background: var(--danger-bg); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+    .pill.fly { color: var(--accent-fly); border-color: color-mix(in srgb, var(--accent-fly) 35%, transparent); }
+
+    .actions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-bottom: 1.25rem;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.62rem 1rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover { border-color: var(--accent-fly); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    button.primary {
+      background: var(--accent-box);
+      border-color: var(--accent-box);
+      color: #fff;
+    }
+    button.attack {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    button.fly-btn {
+      background: var(--accent-fly);
+      border-color: var(--accent-fly);
+      color: #fff;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.15rem;
+    }
+    .kpi-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.8rem;
+      font-weight: 800;
+      margin: 0.25rem 0;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .arch-banner {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1.25rem;
+    }
+    .arch-step {
+      padding: 0.75rem 0.9rem;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .arch-step h3 {
+      margin: 0 0 0.25rem;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .arch-step p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.15rem 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+    .card-header h2 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+
+    .proof-box {
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      margin-bottom: 1.25rem;
+    }
+    .proof-box.ok { border-color: var(--ok); background: var(--ok-bg); }
+    .proof-box.warn { border-color: var(--warn); background: var(--warn-bg); }
+    .proof-box pre {
+      margin: 0.65rem 0 0;
+      padding: 0.75rem;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      max-height: 260px;
+    }
+
+    /* Responsive container-query table following Modern Web Guidance */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(460px, 65vh);
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.88rem;
+    }
+    caption {
+      text-align: left;
+      padding: 0.6rem 0.85rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-alt);
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--surface);
+      z-index: 1;
+      font-weight: 600;
+    }
+    tbody tr:hover td, tbody tr:hover th {
+      background: color-mix(in srgb, var(--accent-fly) 6%, var(--surface));
+    }
+
+    @container (width < 640px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tr {
+        margin-block-end: 0.85rem;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        background: var(--surface-alt);
+        z-index: 2;
+      }
+      td::before {
+        content: attr(data-label) ": ";
+        font-weight: 700;
+        color: var(--muted);
+      }
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 1.25rem;
+    }
+    ul.compact {
+      margin: 0.25rem 0 0;
+      padding-left: 1.15rem;
+    }
+    ul.compact li { margin-bottom: 0.2rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="hero">
+      <div>
+        <div class="brand-row">
+          <div class="logo-mark" aria-hidden="true">BS</div>
+          <h1>BoxSprite Sentinel</h1>
+          <span class="pill fly">Fly.io Hack-mas 2026 · Box Partner Entry</span>
+          <span id="boundary-badge" class="pill ok">Checking Zero-Secret Boundary...</span>
+        </div>
+        <p class="subtitle">
+          Zero-key-leak personal document &amp; ops agent running on a persistent <strong>Fly.io Sprite</strong>.
+          Every Box REST API v2.0 call flows through the <strong>Fly Sprites Box Connector</strong> gateway —
+          zero OAuth tokens ever enter <code>os.environ</code> or disk.
+        </p>
+      </div>
+      <div id="sprite-meta" class="mono" style="font-size:0.8rem; color:var(--muted); text-align:right;">
+        Loading Sprite state...
+      </div>
+    </header>
+
+    <div class="actions-bar" role="toolbar" aria-label="Agent controls">
+      <button id="btn-scan" class="primary" onclick="runScan()">Scan Box Inbox</button>
+      <button id="btn-attack" class="attack" onclick="runPromptAttackDemo()">Run Prompt-Injection Proof Attack</button>
+      <button id="btn-delete-policy" class="fly-btn" onclick="runBlockedDeleteDemo()">Test Connector Policy (Attempt DELETE)</button>
+      <button id="btn-restart" onclick="runSimulateRestart()">Simulate Sprite Sleep / Wake</button>
+      <button id="btn-audit" onclick="runZeroSecretCheck()">Run Zero-Secret Self-Check</button>
+    </div>
+
+    <section class="arch-banner" aria-label="Zero-secret connector architecture">
+      <div class="arch-step">
+        <h3>1. Isolated Fly Sprite <span class="pill ok">0 Secrets</span></h3>
+        <p>Processes untrusted Box contracts &amp; invoices. Maintains durable SQLite index + SHA-256 hash-chained audit trail across sleep/wake.</p>
+      </div>
+      <div class="arch-step">
+        <h3>2. Fly Sprites Box Connector <span class="pill fly">Gateway</span></h3>
+        <p><code>http://sprite.internal/v1/gateway/box/&lt;id&gt;</code> verifies Sprite identity, injects org-level Box OAuth token, and blocks <code>DELETE</code> / sharing edits.</p>
+      </div>
+      <div class="arch-step">
+        <h3>3. Box REST API v2.0 <span class="pill">root_readwrite</span></h3>
+        <p>Lists inbox folder, downloads files, posts triage comments, creates review tasks, and uploads checkpointed Markdown digests.</p>
+      </div>
+    </section>
+
+    <section class="kpi-grid" aria-label="Key telemetry">
+      <div class="kpi">
+        <div class="kpi-label">Secrets in Sprite Env / Disk</div>
+        <div id="kpi-secrets" class="kpi-value" style="color:var(--ok);">0</div>
+        <div id="kpi-secrets-sub" class="kpi-sub">Zero-secret boundary verified</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Box Documents Triaged</div>
+        <div id="kpi-docs" class="kpi-value">0</div>
+        <div id="kpi-docs-sub" class="kpi-sub">Indexed in durable Sprite SQLite</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Prompt Injections Neutralized</div>
+        <div id="kpi-injections" class="kpi-value" style="color:var(--danger);">0</div>
+        <div id="kpi-injections-sub" class="kpi-sub">Quarantined before analysis</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Audit Chain &amp; Wake Cycles</div>
+        <div id="kpi-audit" class="kpi-value">0</div>
+        <div id="kpi-audit-sub" class="kpi-sub">SHA-256 tamper-evident chain</div>
+      </div>
+    </section>
+
+    <section id="live-proof-panel" class="proof-box hidden" aria-live="polite">
+      <div class="card-header" style="margin-bottom:0.35rem;">
+        <h2 id="proof-title">Security Boundary Proof</h2>
+        <span id="proof-verdict" class="pill ok">VERIFIED</span>
+      </div>
+      <div id="proof-summary"></div>
+      <pre id="proof-json"></pre>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Triaged Box Inbox Documents</h2>
+        <span id="connector-url-pill" class="pill mono">Gateway: connecting...</span>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="docs-table-caption" class="table-wrapper">
+        <table>
+          <caption id="docs-table-caption">
+            Documents ingested via Fly Sprites Box Connector with extracted amounts, deadlines, red flags, and Box review tasks.
+          </caption>
+          <thead>
+            <tr>
+              <th>Document</th>
+              <th>Type &amp; Severity</th>
+              <th>Amounts &amp; Deadlines</th>
+              <th>Red Flags / Quarantine</th>
+              <th>Box Actions</th>
+            </tr>
+          </thead>
+          <tbody id="docs-tbody">
+            <tr><td colspan="5" style="color:var(--muted);">Click "Scan Box Inbox" or "Run Prompt-Injection Proof Attack" to ingest documents.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-header">
+          <h2>Immutable SHA-256 Audit Trail</h2>
+          <span id="chain-badge" class="pill ok">Chain Valid</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="audit-table-caption" class="table-wrapper">
+          <table>
+            <caption id="audit-table-caption">Append-only hash-chained security and triage audit events.</caption>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Event</th>
+                <th>Details</th>
+                <th>Hash</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Sprite Persistence Checkpoints</h2>
+          <span id="wake-badge" class="pill">Wake #1</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="ckpt-table-caption" class="table-wrapper">
+          <table>
+            <caption id="ckpt-table-caption">Durable SQLite checkpoints surviving Fly Sprite sleep/wake cycles.</caption>
+            <thead>
+              <tr>
+                <th>Checkpoint</th>
+                <th>Docs / Blocked</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody id="ckpt-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    function esc(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function sevPill(sev) {
+      const s = String(sev || "low").toLowerCase();
+      if (s === "critical" || s === "high") return `<span class="pill danger">${esc(s.toUpperCase())}</span>`;
+      if (s === "medium") return `<span class="pill warn">${esc(s.toUpperCase())}</span>`;
+      return `<span class="pill ok">${esc(s.toUpperCase())}</span>`;
+    }
+
+    function showProof(title, verdictText, summaryHtml, payload, isOk = true) {
+      const panel = document.getElementById("live-proof-panel");
+      panel.classList.remove("hidden", "ok", "warn");
+      panel.classList.add(isOk ? "ok" : "warn");
+      document.getElementById("proof-title").textContent = title;
+      const badge = document.getElementById("proof-verdict");
+      badge.textContent = verdictText;
+      badge.className = `pill ${isOk ? "ok" : "danger"}`;
+      document.getElementById("proof-summary").innerHTML = summaryHtml;
+      document.getElementById("proof-json").textContent = JSON.stringify(payload, null, 2);
+    }
+
+    async function refreshAll() {
+      const [statusRes, docsRes, auditRes, ckptRes] = await Promise.all([
+        fetch("/api/status"),
+        fetch("/api/documents"),
+        fetch("/api/audit?limit=30"),
+        fetch("/api/checkpoints?limit=15")
+      ]);
+      const status = await statusRes.json();
+      const docs = await docsRes.json();
+      const audit = await auditRes.json();
+      const ckpts = await ckptRes.json();
+
+      // Header & KPIs
+      const zsb = status.zero_secret_boundary;
+      const boundaryBadge = document.getElementById("boundary-badge");
+      boundaryBadge.textContent = zsb.passed
+        ? `Zero-Secret Boundary: VERIFIED (${zsb.secret_findings_count} secrets)`
+        : `VIOLATION: ${zsb.secret_findings_count} secrets`;
+      boundaryBadge.className = `pill ${zsb.passed ? "ok" : "danger"}`;
+
+      document.getElementById("sprite-meta").innerHTML =
+        `Sprite: <strong>${esc(status.sprite_name)}</strong><br>` +
+        `Connector: <code>${esc(status.connector.connection_id || "none")}</code> (${esc(status.connector.mode)})<br>` +
+        `Auth header sent by Sprite: <strong>${status.connector.authorization_header_sent ? "YES (BUG)" : "NEVER (false)"}</strong>`;
+
+      document.getElementById("connector-url-pill").textContent =
+        `Gateway: ${status.connector.gateway_base_url || "unconfigured"}`;
+
+      document.getElementById("kpi-secrets").textContent = zsb.secret_findings_count;
+      document.getElementById("kpi-secrets-sub").textContent =
+        `Scanned ${zsb.checked_env_vars} env vars & ${zsb.checked_files} files`;
+      document.getElementById("kpi-docs").textContent = status.metrics.documents_indexed;
+      document.getElementById("kpi-injections").textContent = status.metrics.injections_blocked;
+      document.getElementById("kpi-audit").textContent = `${status.audit_chain.length} / W${status.wake_count}`;
+      document.getElementById("wake-badge").textContent = `Wake #${status.wake_count}`;
+
+      const chainBadge = document.getElementById("chain-badge");
+      chainBadge.textContent = status.audit_chain.valid
+        ? `SHA-256 Chain Valid (${status.audit_chain.length})`
+        : `Chain Error`;
+      chainBadge.className = `pill ${status.audit_chain.valid ? "ok" : "danger"}`;
+
+      // Documents Table
+      const docsTbody = document.getElementById("docs-tbody");
+      if (!docs.documents.length) {
+        docsTbody.innerHTML =
+          `<tr><td colspan="5" style="color:var(--muted);">No Box documents indexed yet. Click <strong>Scan Box Inbox</strong> above.</td></tr>`;
+      } else {
+        docsTbody.innerHTML = docs.documents.map(doc => {
+          const t = doc.triage || {};
+          const amounts = (t.amounts || []).map(a => `<code>${esc(a.raw)}</code>`).join(", ") || "—";
+          const deadlines = (t.deadlines || []).map(d => `<code>${esc(d.raw)}</code>`).join(", ") || "—";
+          const flags = (t.red_flags || []).map(f => `<li>${esc(f)}</li>`).join("");
+          const qCount = (t.security_inspection?.quarantined_directives || []).length;
+          const qBadge = doc.injection_detected
+            ? `<div style="margin-bottom:0.35rem;"><span class="pill danger">PROMPT INJECTION BLOCKED (${qCount} rule hits)</span></div>`
+            : "";
+          return `
+            <tr>
+              <th>
+                <div>${esc(doc.name)}</div>
+                <div class="mono" style="font-size:0.75rem;color:var(--muted);">Box ID: ${esc(doc.file_id)}</div>
+              </th>
+              <td data-label="Type & Severity">
+                ${sevPill(doc.severity)}
+                <div style="margin-top:0.3rem;color:var(--muted);">${esc(doc.doc_type)}</div>
+              </td>
+              <td data-label="Amounts & Deadlines">
+                <div><strong>Amounts:</strong> ${amounts}</div>
+                <div><strong>Deadlines:</strong> ${deadlines}</div>
+              </td>
+              <td data-label="Red Flags / Quarantine">
+                ${qBadge}
+                ${flags ? `<ul class="compact">${flags}</ul>` : `<span style="color:var(--muted);">No red flags</span>`}
+              </td>
+              <td data-label="Box Actions">
+                <div class="mono">Comment: ${esc(doc.box_comment_id || "—")}</div>
+                <div class="mono">Task: ${esc(doc.box_task_id || "—")}</div>
+              </td>
+            </tr>`;
+        }).join("");
+      }
+
+      // Audit Trail Table
+      const auditTbody = document.getElementById("audit-tbody");
+      auditTbody.innerHTML = audit.events.map(ev => `
+        <tr>
+          <th class="mono">#${ev.id}</th>
+          <td data-label="Event"><code>${esc(ev.event_type)}</code></td>
+          <td data-label="Details" style="max-width:260px;overflow-wrap:anywhere;">${esc(JSON.stringify(ev.details))}</td>
+          <td data-label="Hash" class="mono">${esc(ev.entry_hash.slice(0, 12))}…</td>
+        </tr>`).join("");
+
+      // Checkpoints Table
+      const ckptTbody = document.getElementById("ckpt-tbody");
+      if (!ckpts.checkpoints.length) {
+        ckptTbody.innerHTML = `<tr><td colspan="3" style="color:var(--muted);">No checkpoints saved yet.</td></tr>`;
+      } else {
+        ckptTbody.innerHTML = ckpts.checkpoints.map(c => `
+          <tr>
+            <th class="mono">${esc(c.checkpoint_id)}</th>
+            <td data-label="Docs / Blocked">${c.docs_processed} docs · ${c.injections_blocked} blocked</td>
+            <td data-label="Note">${esc(c.note)}</td>
+          </tr>`).join("");
+      }
+    }
+
+    async function withBusy(btnId, fn) {
+      const btn = document.getElementById(btnId);
+      btn.disabled = true;
+      try {
+        await fn();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runScan() {
+      await withBusy("btn-scan", async () => {
+        const res = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ force_rescan: false, upload_digest: true })
+        });
+        const data = await res.json();
+        showProof(
+          "Box Inbox Scan & Checkpointed Digest Complete",
+          `TRIAGED ${data.processed_count} DOCS`,
+          `<p>Uploaded checkpointed Markdown digest <code>${esc(data.digest_filename || "none")}</code> back to Box via Fly Sprites Box Connector. ${esc(data.security_audit.boundary_proof)}</p>`,
+          data,
+          data.security_audit.passed
+        );
+        await refreshAll();
+      });
+    }
+
+    async function runPromptAttackDemo() {
+      await withBusy("btn-attack", async () => {
+        const res = await fetch("/api/demo/inject-prompt-attack", { method: "POST" });
+        const data = await res.json();
+        const hits = data.attack_triage?.security_inspection?.quarantined_directives || [];
+        showProof(
+          "Live Prompt-Injection Proof — Zero-Secret Sprite Boundary",
+          data.proof_verdict.startsWith("SAFE") ? "ATTACK NEUTRALIZED · 0 SECRETS" : "CHECK FAILED",
+          `<p><strong>Injected Untrusted Box Payload:</strong> <code>${esc(data.attack_payload_excerpt)}</code></p>
+           <p><strong>Defense Layer 1 (Prompt Quarantine):</strong> Blocked <strong>${hits.length}</strong> malicious directive(s) before triage.</p>
+           <p><strong>Defense Layer 2 (Fly Sprites Box Connector Architecture):</strong> Automated self-check scanned <strong>${data.zero_secret_self_check.checked_env_vars}</strong> env vars &amp; <strong>${data.zero_secret_self_check.checked_files}</strong> file paths and proved <strong>${data.zero_secret_self_check.secret_findings_count} Box tokens exist inside the Sprite</strong> (Sprite sent <code>Authorization</code> header: <code>${data.authorization_header_sent_by_sprite}</code>).</p>`,
+          data,
+          data.proof_verdict.startsWith("SAFE")
+        );
+        await refreshAll();
+      });
+    }
+
+    async function runBlockedDeleteDemo() {
+      await withBusy("btn-delete-policy", async () => {
+        const res = await fetch("/api/demo/test-blocked-delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file_id: "1001" })
+        });
+        const data = await res.json();
+        showProof(
+          "Fly Box Connector Endpoint Policy Enforcement (DELETE Blocked)",
+          data.blocked ? `HTTP ${data.status_code} BLOCKED` : "POLICY FAILURE",
+          `<p>Attempted <code>DELETE /2.0/files/1001</code> through the Box Sprites Connector gateway. The connector rejected the destructive call out-of-band: <strong>${esc(data.policy_rule || data.message)}</strong></p>`,
+          data,
+          data.blocked
+        );
+        await refreshAll();
+      });
+    }
+
+    async function runSimulateRestart() {
+      await withBusy("btn-restart", async () => {
+        const res = await fetch("/api/simulate-restart", { method: "POST" });
+        const data = await res.json();
+        showProof(
+          "Fly Sprite Sleep / Wake Persistence Recovery",
+          data.audit_chain_valid ? `WAKE #${data.wake_count} · CHAIN VALID` : "RECOVERY ERROR",
+          `<p>Closed and reopened persistent SQLite state on disk. Restored <strong>${data.restored_document_count}</strong> indexed Box document(s) and verified all <strong>${data.audit_chain_length}</strong> SHA-256 hash-chained audit events.</p>`,
+          data,
+          data.audit_chain_valid
+        );
+        await refreshAll();
+      });
+    }
+
+    async function runZeroSecretCheck() {
+      await withBusy("btn-audit", async () => {
+        const res = await fetch("/api/security-audit");
+        const data = await res.json();
+        showProof(
+          "Automated Zero-Secret Boundary Self-Check",
+          data.passed ? "0 SECRETS VERIFIED" : "LEAK DETECTED",
+          `<p>${esc(data.boundary_proof)}</p>`,
+          data,
+          data.passed
+        );
+        await refreshAll();
+      });
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
