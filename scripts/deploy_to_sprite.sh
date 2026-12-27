@@ -61,13 +61,14 @@ echo "==> [6/6] Registering supervised HTTP service on port 8080 and creating in
 fly sprites exec -o "${FLY_ORG}" -s "${SPRITE_NAME}" -- sh -lc "
   cd /home/sprite/boxsprite-sentinel
   sprite-env service register http --port 8080 --protocol http -- \
-    env SPRITE_NAME=${SPRITE_NAME} \
+    env PYTHONPATH=/home/sprite/boxsprite-sentinel \
+        SPRITE_NAME=${SPRITE_NAME} \
         SPRITES_GATEWAY_ORIGIN=http://sprite.internal \
         BOX_INBOX_FOLDER_ID=${BOX_INBOX_FOLDER_ID} \
         BOXSPRITE_DB_PATH=/home/sprite/boxsprite-sentinel/data/boxsprite_sentinel.db \
         BOXSPRITE_WORKSPACE_ROOT=/home/sprite/boxsprite-sentinel \
     /home/sprite/boxsprite-sentinel/.venv/bin/uvicorn \
-      boxsprite.app:create_default_app --factory --host 0.0.0.0 --port 8080
+      boxsprite.app:create_default_app --factory --app-dir /home/sprite/boxsprite-sentinel --host 0.0.0.0 --port 8080
 "
 
 # Make dashboard URL public for demo/judging (or omit to keep org-private)
